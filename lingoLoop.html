@@ -56,6 +56,7 @@ input.t{width:100%;font:inherit;font-weight:800;padding:14px;border:2px solid va
 .end{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center}
 .end h1{font-size:32px;margin:0;font-weight:900}
 .pill{border:2px solid var(--gold);color:var(--gold);border-radius:14px;padding:10px 22px;font-weight:900;font-size:20px}
+.opt small{display:block;color:var(--mute);font-weight:600;margin-top:2px}.hintbox{border:2px solid var(--gold);border-radius:14px;padding:10px 14px;background:var(--card)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -143,8 +144,12 @@ function pick(){
   app.innerHTML=h+'</div>';
   app.querySelectorAll("[data-k]").forEach(function(b){b.onclick=function(){S.lang=b.dataset.k;S.picked=1;view="learn";save();render()}});
 }
+var GLOSS={};Object.keys(LANGS).forEach(function(k){LANGS[k].U.forEach(function(u){u.L.forEach(function(l){l.w.forEach(function(p){GLOSS[p[1]]=p[0]})})})});
+var HINTS={c:1,t:1,l:1,b:1};
+function hpText(){return G.free?"❤️ ∞":"❤️ "+Math.max(G.hearts,0)}
+function loseHeart(){if(!G.free)G.hearts--}
 function build(l){
-  var w=l.w,q=[];
+  var w=l.w,q=[["i",l]];
   w.slice(0,3).forEach(function(p){q.push(["c",p[0],p[1],shuffle(w.map(function(x){return x[1]}))])});
   q.push(["m",w]);q.push(["l",w[1][1],w[1][1]]);q.push(["t",w[3][0],w[3][1]]);q.push(["s",w[0][0],w[0][1]]);
   l.s.forEach(function(s){q.push(["b",s[0],s[1],s[1].split(" ").concat(s[2])])});
@@ -153,19 +158,21 @@ function build(l){
 function start(l,id){G={id:id,lesson:l,qs:build(l),i:0,hearts:5,total:0,wrong:0,checked:false};G.total=G.qs.length;show()}
 function show(){
   if(G.i>=G.qs.length)return finish();
-  var q=G.qs[G.i];G.checked=false;G.sel=null;G.heard="";G.pick=[];G.left=null;G.matched=0;
-  var h='<div class="lesson"><div class="bar"><button class="x" aria-label="Quit lesson" id="quit">✕</button><div class="prog"><i style="width:'+Math.round(100*G.i/G.qs.length)+'%"></i></div><b id="hp">❤️ '+G.hearts+'</b></div><div class="q">';
+  var q=G.qs[G.i];G.checked=false;G.hinted=false;G.sel=null;G.heard="";G.pick=[];G.left=null;G.matched=0;
+  var h='<div class="lesson"><div class="bar"><button class="x" aria-label="Quit lesson" id="quit">✕</button><div class="prog"><i style="width:'+Math.round(100*G.i/G.qs.length)+'%"></i></div><b id="hp">'+hpText()+'</b></div><div class="q">';
+  if(q[0]=="i")h+='<h1>New words</h1><div style="color:var(--mute);font-weight:600">Learn these first. Tap a word to hear it.</div><div class="opts">'+q[1].w.map(function(p){return '<button class="opt" data-say="'+esc(p[1])+'"><b>'+esc(p[1])+'</b> 🔊<small>'+esc(p[0])+(p[2]?' · '+esc(p[2]):'')+'</small></button>'}).join("")+q[1].s.map(function(s){return '<button class="opt" data-say="'+esc(s[1])+'"><b>'+esc(s[1])+'</b> 🔊<small>'+esc(s[0])+'</small></button>'}).join("")+'</div>';
   if(q[0]=="c")h+='<h1>Select the correct translation</h1><div class="say">'+q[1]+'</div><div class="opts">'+shuffle(q[3]).map(function(o){return '<button class="opt" data-v="'+esc(o)+'">'+esc(o)+'</button>'}).join("")+'</div>';
   if(q[0]=="b")h+='<h1>Write this in '+LANGS[S.lang].n+'</h1><div class="say">'+q[1]+'</div><div class="slot" id="slot"></div><div class="bank">'+shuffle(q[3]).map(function(w){return '<button class="chip" data-w="'+esc(w)+'">'+esc(w)+'</button>'}).join("")+'</div>';
   if(q[0]=="t")h+='<h1>Type the '+LANGS[S.lang].n+' word'+(S.lang=="ja"?" (romaji is fine)":"")+'</h1><div class="say">'+q[1]+'</div><input class="t" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type here">';
   if(q[0]=="l")h+='<h1>Type what you hear'+(S.lang=="ja"?" (romaji is fine)":"")+'</h1><button class="say opt" id="play" style="text-align:center">🔊 Play audio</button><input class="t" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type what you hear">';
   if(q[0]=="s")h+='<h1>Say this out loud</h1><div class="say">'+esc(q[2])+'<small style="display:block;color:var(--mute);font-weight:600">'+esc(q[1])+(ROMA[q[2]]?' · '+esc(ROMA[q[2]]):'')+'</small></div><div class="opts"><button class="opt" id="hear" style="text-align:center">🔊 Listen</button><button class="opt" id="mic" style="text-align:center">🎤 Tap and speak</button></div><div id="heard" class="msg" style="min-height:24px"></div><button class="x" id="skip" style="font-size:15px">Can\'t speak now</button>';
   if(q[0]=="m")h+='<h1>Tap the matching pairs</h1><div class="mt"><div class="opts" id="ml">'+shuffle(q[1]).map(function(p){return '<button class="opt" data-k="'+esc(p[1])+'">'+esc(p[0])+'</button>'}).join("")+'</div><div class="opts" id="mr">'+shuffle(q[1]).map(function(p){return '<button class="opt" data-k="'+esc(p[1])+'">'+esc(p[1])+'</button>'}).join("")+'</div></div>';
-  h+='</div><div class="foot" id="foot"><button class="go" id="go" disabled>'+(q[0]=="m"?'Match all pairs':'Check')+'</button></div></div>';
+  if(HINTS[q[0]])h+='<button class="x" id="hint" style="font-size:16px;color:var(--pri);align-self:flex-start">💡 Show translation (no heart lost)</button><div id="hbox" class="hintbox" hidden></div>';
+  h+='</div><div class="foot" id="foot"><button class="go" id="go"'+(q[0]=="i"?'':' disabled')+'>'+(q[0]=="i"?'Start lesson':q[0]=="m"?'Match all pairs':'Check')+'</button></div></div>';
   app.innerHTML=h;
   document.getElementById("quit").onclick=function(){render()};
   var go=document.getElementById("go");
-  if(q[0]=="c")app.querySelectorAll(".opt").forEach(function(b){b.onclick=function(){if(G.checked)return;app.querySelectorAll(".opt").forEach(function(x){x.classList.remove("sel")});b.classList.add("sel");G.sel=b.dataset.v;go.disabled=false}});
+  if(q[0]=="c")app.querySelectorAll(".opt").forEach(function(b){b.onclick=function(){if(G.checked)return;app.querySelectorAll(".opt").forEach(function(x){x.classList.remove("sel")});b.classList.add("sel");G.sel=b.dataset.v;speak(b.dataset.v);go.disabled=false}});
   if(q[0]=="b")app.querySelectorAll(".chip").forEach(function(c){c.onclick=function(){if(G.checked||c.classList.contains("used"))return;c.classList.add("used");var n=document.createElement("button");n.className="chip";n.textContent=c.dataset.w;n.onclick=function(){if(G.checked)return;n.remove();c.classList.remove("used");G.pick=G.pick.filter(function(x){return x!==n});go.disabled=!G.pick.length};G.pick.push(n);document.getElementById("slot").appendChild(n);go.disabled=false}});
   if(q[0]=="t"||q[0]=="l"){var inp=document.getElementById("inp");inp.oninput=function(){go.disabled=!inp.value.trim()};inp.onkeydown=function(e){if(e.key=="Enter"&&!go.disabled)go.click()};if(q[0]=="l"){var pl=document.getElementById("play");pl.onclick=function(){speak(q[1]);inp.focus()};speak(q[1])}else inp.focus()}
   if(q[0]=="s"){document.getElementById("hear").onclick=function(){speak(q[2])};document.getElementById("skip").onclick=function(){G.i++;show()};var mic=document.getElementById("mic"),SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -177,14 +184,19 @@ function show(){
     L.querySelectorAll(".opt").forEach(function(b){b.onclick=function(){if(b.classList.contains("ok"))return;L.querySelectorAll(".opt").forEach(function(x){x.classList.remove("sel")});b.classList.add("sel");G.left=b}});
     R.querySelectorAll(".opt").forEach(function(b){b.onclick=function(){if(!G.left||b.classList.contains("ok"))return;
       if(G.left.dataset.k==b.dataset.k){G.left.classList.remove("sel");G.left.classList.add("ok");b.classList.add("ok");speak(b.dataset.k);G.left=null;G.matched++;if(G.matched==q[1].length)done(true,"")}
-      else{b.classList.add("bad");setTimeout(function(){b.classList.remove("bad")},500);G.hearts--;G.wrong++;document.getElementById("hp").textContent="❤️ "+Math.max(G.hearts,0);if(G.hearts<=0)fail()}}})}
-  go.onclick=function(){G.checked?next():check(q)};
+      else{b.classList.add("bad");setTimeout(function(){b.classList.remove("bad")},500);G.wrong++}}})}
+  go.onclick=function(){if(q[0]=="i"){G.i++;show();return}G.checked?next():check(q)};
+  app.querySelectorAll("[data-say]").forEach(function(b){b.onclick=function(){speak(b.dataset.say)}});
+  var hb=document.getElementById("hint");if(hb)hb.onclick=function(){if(G.checked)return;G.hinted=true;hb.hidden=true;var bx=document.getElementById("hbox");bx.hidden=false;
+    if(q[0]=="c"){bx.textContent="Meanings are shown under each word. Tap a word to hear it.";app.querySelectorAll(".opt").forEach(function(o){o.innerHTML=esc(o.dataset.v)+'<small>'+esc(GLOSS[o.dataset.v]||"")+'</small>'})}
+    if(q[0]=="t"||q[0]=="b"){bx.innerHTML='Answer: <b>'+esc(q[2])+'</b>'+(ROMA[q[2]]?' ('+esc(ROMA[q[2]])+')':'');speak(q[2])}
+    if(q[0]=="l")bx.innerHTML='<b>'+esc(q[1])+'</b> = '+esc(GLOSS[q[1]]||"")};
 }
 function check(q){
   var ans=q[0]=="s"?G.heard:q[0]=="c"?G.sel:q[0]=="b"?G.pick.map(function(n){return n.textContent}).join(" "):document.getElementById("inp").value;
   var ok=q[0]=="s"?close(ans,q[2]):norm(ans)==norm(q[2])||!!(ROMA[q[2]]&&norm(ans)==norm(ROMA[q[2]]));beep(ok);
   if(ok&&q[0]!="l")speak(q[2]);
-  if(!ok){G.hearts--;G.wrong++;G.qs.push(q);if(!G.practice)addMist(q)}
+  if(!ok){if(!G.hinted)loseHeart();G.wrong++;G.qs.push(q);if(!G.practice)addMist(q)}
   done(ok,ok?"":"<span>Answer: "+esc(q[2])+(ROMA[q[2]]?" ("+esc(ROMA[q[2]])+")":"")+"</span>");
 }
 function done(ok,extra){
@@ -192,11 +204,11 @@ function done(ok,extra){
   f.innerHTML='<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">'+mascot(ok?"happy":"sad",46)+'<div class="msg" style="margin:0">'+(ok?"Correct!":"Not quite")+extra+'</div></div><button class="go" id="go">'+(G.hearts<=0?"See results":"Continue")+'</button>';
   var go=document.getElementById("go");go.onclick=next;go.focus();
   app.querySelectorAll(".opt,.chip,input").forEach(function(e){e.disabled=true});
-  document.getElementById("hp").textContent="❤️ "+Math.max(G.hearts,0);
+  document.getElementById("hp").textContent=hpText();
 }
 function next(){if(G.hearts<=0)return fail();G.i++;show()}
-function fail(){app.innerHTML='<div class="end">'+mascot("sad",110)+'<h1>Out of hearts</h1><p>Review the words and try again. Mistakes are how you learn.</p>'+(S.gems>=20?'<button class="go" id="rf">Refill hearts · 20 💎</button>':'')+'<button class="go" id="r">Try again</button><button class="x" id="h">Back to lessons</button></div>';
-  var rf=document.getElementById("rf");if(rf)rf.onclick=function(){S.gems-=20;save();G.hearts=5;G.i++;show()};document.getElementById("r").onclick=function(){G.practice?practice():start(G.lesson,G.id)};document.getElementById("h").onclick=render}
+function fail(){app.innerHTML='<div class="end">'+mascot("sad",110)+'<h1>Out of hearts</h1><p>Review the words and try again. Mistakes are how you learn.</p>'+(S.gems>=20?'<button class="go" id="rf">Refill hearts · 20 💎</button>':'')+'<button class="go" id="fr" style="background:var(--gold);box-shadow:0 5px 0 #b98100">Keep learning, no hearts</button><button class="go" id="r">Try again</button><button class="x" id="h">Back to lessons</button></div>';
+  document.getElementById("fr").onclick=function(){G.free=true;G.hearts=5;G.i++;show()};var rf=document.getElementById("rf");if(rf)rf.onclick=function(){S.gems-=20;save();G.hearts=5;G.i++;show()};document.getElementById("r").onclick=function(){G.practice?practice():start(G.lesson,G.id)};document.getElementById("h").onclick=render}
 function finish(){
   var frz=0,gems=G.practice?5:10+(G.wrong?0:5),gain=G.practice?10:Math.max(30-G.wrong*3,5),today=new Date().toDateString(),reached=S.dxp<S.goal&&S.dxp+gain>=S.goal;
   if(S.last!==today){var y=new Date(Date.now()-864e5).toDateString();var y2=new Date(Date.now()-1728e5).toDateString();if(S.last===y)S.streak++;else if(S.last===y2&&S.freeze>0){S.freeze--;S.streak++;frz=1}else S.streak=1;S.last=today}
